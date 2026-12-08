@@ -67,4 +67,48 @@ public class IamCoreTests
         Assert.True(ok.Ready);
         Assert.Empty(ok.Blockers);
     }
+
+    [Fact]
+    public void QuickstartRunnerExecutesScimOidcAndSovereignFlowsDeterministically()
+    {
+        var summary = IamQuickstartRunner.RunBaselineSmoke();
+        Assert.Equal(1, summary.ActiveScopedUsers);
+        Assert.Equal(1, summary.GroupAdditions);
+        Assert.Equal(1, summary.GroupRemovals);
+        Assert.True(summary.PkceVerified);
+        Assert.True(summary.ReplayRevokedSession);
+        Assert.True(summary.UnsafePreflightBlocked);
+        Assert.Equal(5, summary.UnsafeBlockerCount);
+        Assert.True(summary.HardenedPreflightReady);
+    }
+
+    [Fact]
+    public void ScimConflictEmptyUsernameAndMalformedFilterThrowExplicitErrors()
+    {
+        var scim = new ScimDirectoryService();
+        scim.UpsertUser(new ScimUser("u1", "ada@acme.internal", "ada@acme.internal", true, "IAM", []));
+
+        Assert.Throws<ArgumentException>(() =>
+            scim.UpsertUser(new ScimUser("u2", "   ", "blank@acme.internal", true, "IAM", [])));
+        Assert.Throws<InvalidOperationException>(() =>
+            scim.UpsertUser(new ScimUser("u2", "ada@acme.internal", "other@acme.internal", true, "IAM", [])));
+        Assert.Throws<FormatException>(() => scim.Query("invalidfilter"));
+        Assert.Null(scim.DeactivateUser("missing-id"));
+    }
+
+    [Fact]
+    public void OidcShortVerifierUnknownRefreshTokenAndConsentAuditBehaveSafely()
+    {
+        var challenge = OidcSessionService.ComputeS256Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk-extra");
+        Assert.False(OidcSessionService.VerifyPkceS256("too-short", challenge));
+
+        var oidc = new OidcSessionService();
+        Assert.Throws<UnauthorizedAccessException>(() => oidc.RotateRefreshToken("unknown-rt", "next-rt"));
+
+        var ts = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
+        var rec = oidc.RecordConsent("u1", "org-a", ["profile", "openid", "openid"], ts);
+        Assert.Equal(["openid", "profile"], rec.Scopes);
+        Assert.Single(oidc.GetConsentAudit("org-a"));
+        Assert.Empty(oidc.GetConsentAudit("org-other"));
+    }
 }
