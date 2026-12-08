@@ -62,3 +62,8 @@ Total tests: 6
 
 ## Limits
 - Uses in-memory dictionaries and lists; persistent PostgreSQL / Redis storage and live HTTP controller bindings are outside this core library scope.
+
+## Integration with GovPass
+- Together, `govpass` and `enterprise-iam-scim-core` gate applicant intake auto-submission on SCIM active status, OIDC PKCE/replay verification, and sovereign preflight compliance (`baseline=2/6 -> gated=6/6`).
+- Run end-to-end from a sibling `govpass` checkout: `node integrations/enterprise-iam-scim-core/example.mjs --iam-dir=/path/to/enterprise-iam-scim-core`
+- Adapter and Jest tests live in `govpass` under `integrations/enterprise-iam-scim-core/`.
